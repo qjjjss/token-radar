@@ -150,6 +150,7 @@
     var params = new URLSearchParams(hash);
     if (params.get('q')) state.q = params.get('q');
     if (params.get('p')) state.selected = params.get('p');
+    if (params.get('tab') === 'live') state.tab = 'live';
     if (params.get('category')) state.category = params.get('category');
   }
   function writeHash() {
@@ -589,6 +590,7 @@
           detailRow('Seven-day growth', fmtPct(row.change_7d)),
           detailRow('Age with no token', fmtAge(row.age_days)),
           detailRow('Peer multiple (category median mcap/TVL)', String(row.peer_multiple)),
+          detailRow('Live peers behind that multiple', String(row.peer_peers)),
           detailRow('Growth multiplier', String(row.growth_multiplier)),
           detailRow('Breadth multiplier', String(row.breadth_multiplier)),
           detailRow('Maturity multiplier', String(row.maturity_multiplier)),

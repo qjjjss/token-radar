@@ -69,13 +69,13 @@ export const MODEL: ModelConstants = {
   unknown_age_days: 400,
 };
 
-export const MODEL_VERSION = 'radar-2';
+export const MODEL_VERSION = 'radar-2.1';
 
 /** Early rows: pre-token protocols below the watchlist floor, taken by TVL. */
 export const EARLY_ROWS = 220;
 
 /** Live rows: already-trading protocols shown in the dashboard's second view. */
-export const LIVE_ROWS = 24;
+export const LIVE_ROWS = 60;
 
 export interface FarmStep {
   text: string;
@@ -124,6 +124,7 @@ export interface RadarRow {
   age_days: number | null;
   implied_value_usd: number;
   peer_multiple: number;
+  peer_peers: number;
   growth_multiplier: number;
   maturity_multiplier: number;
   breadth_multiplier: number;
@@ -272,6 +273,16 @@ export function isRankable(p: SnapshotProtocol): boolean {
   return isPreToken(p) && p.category !== 'CEX' && !VERSIONED_NAME.test(p.name);
 }
 
+/**
+ * True for an early row below the floor. Versioned deployments qualify here: a V2 or V3
+ * contract of a protocol that still records no token is where its users actually are,
+ * so farming the current deployment is farming the protocol's launch, not a side pool.
+ * Exchanges stay out at every size: a CEX token is a different bet, not a launch radar row.
+ */
+export function isEarlyCandidate(p: SnapshotProtocol): boolean {
+  return isPreToken(p) && p.category !== 'CEX';
+}
+
 /** The board: watchlist first as a guarantee, early rows by TVL, then everyone scored and ranked. */
 export function buildBoard(snapshot: Snapshot, model: ModelConstants = MODEL): BoardRow[] {
   const index = new Map(snapshot.protocols.map((p) => [p.slug, p]));
@@ -283,7 +294,7 @@ export function buildBoard(snapshot: Snapshot, model: ModelConstants = MODEL): B
   }
 
   const early = snapshot.protocols
-    .filter((p) => !chosen.has(p.slug) && isRankable(p) && p.tvl_usd < snapshot.floor_usd)
+    .filter((p) => !chosen.has(p.slug) && isEarlyCandidate(p) && p.tvl_usd < snapshot.floor_usd)
     .sort((a, b) => b.tvl_usd - a.tvl_usd || (a.slug < b.slug ? -1 : a.slug > b.slug ? 1 : 0))
     .slice(0, EARLY_ROWS);
   for (const p of early) chosen.set(p.slug, p);
@@ -462,6 +473,9 @@ export function signalsFor(row: BoardRow): string[] {
   } else if (row.chains.length === 1) {
     out.push('Single-chain: all TVL sits on one chain, so chain risk and protocol risk are the same bet.');
   }
+  if (VERSIONED_NAME.test(row.name)) {
+    out.push('Current deployment: this is the live version of a protocol family that still records no token, so use this contract, not an older one.');
+  }
   if (row.model.peer_multiple >= 1) {
     out.push(`Rich peers: live ${row.category ?? 'same-category'} tokens trade at ${row.model.peer_multiple}x TVL, which lifts the implied value.`);
   } else if (row.model.peer_multiple <= 0.2) {
@@ -508,6 +522,7 @@ export function radarRow(row: BoardRow, onWatchlist: boolean = false): RadarRow 
     age_days: row.age_days,
     implied_value_usd: row.implied_value_usd,
     peer_multiple: row.model.peer_multiple,
+    peer_peers: row.model.peer_peers,
     growth_multiplier: row.model.growth_multiplier,
     maturity_multiplier: row.model.maturity_multiplier,
     breadth_multiplier: row.model.breadth_multiplier,
