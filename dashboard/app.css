@@ -492,3 +492,34 @@ tbody tr[data-selected="true"] {
     animation-iteration-count: 1 !important;
   }
 }
+
+/* Category leaders, confidence and risks (radar-3). */
+.leaders h2 { margin: 0 0 4px; font-size: 19px; }
+.leader-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 10px;
+  margin-top: 12px;
+}
+.leader {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  align-items: flex-start;
+  text-align: left;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel-2);
+  color: var(--ink);
+  cursor: pointer;
+  font: inherit;
+}
+.leader:hover, .leader:focus-visible { border-color: var(--amber); }
+.leader-cat { color: var(--muted); font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; }
+.leader b { font-size: 16px; }
+.leader-val { color: var(--amber); font-size: 13.5px; }
+td.conf-high { color: var(--green); }
+td.conf-medium { color: var(--amber); }
+td.conf-early { color: var(--red); }
+.risks li span { color: var(--ink); }

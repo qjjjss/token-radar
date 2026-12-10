@@ -69,7 +69,7 @@ export const MODEL: ModelConstants = {
   unknown_age_days: 400,
 };
 
-export const MODEL_VERSION = 'radar-2.1';
+export const MODEL_VERSION = 'radar-3';
 
 /** Early rows: pre-token protocols below the watchlist floor, taken by TVL. */
 export const EARLY_ROWS = 220;
@@ -131,6 +131,18 @@ export interface RadarRow {
   tier: string;
   on_watchlist: boolean;
   signals: string[];
+  /** How much evidence backs the multiple: live peers, known age, chain breadth, size. */
+  confidence: number;
+  confidence_label: string;
+  /** This row's rank inside its own category, and how many rows that category holds. */
+  category_rank: number;
+  category_size: number;
+  /** Share of board rows this row's implied value beats, 0-100. */
+  percentile: number;
+  /** Concrete cautions for this row, each derived from the protocol's own record. */
+  risks: string[];
+  /** The farm plan in one line: capital, gas and weekly time, from the same tier rules. */
+  farm_summary: string;
 }
 
 export interface LiveRow {
@@ -507,6 +519,48 @@ function tierFor(rank: number): string {
   return 'Watch';
 }
 
+/**
+ * Confidence, 0-100: how much evidence stands behind a row's peer multiple.
+ * Peers carry the most weight (a median over many live protocols is sturdier than
+ * one over a handful), then a recorded age, chain breadth and raw size.
+ */
+export function confidenceFor(row: BoardRow): { score: number; label: string } {
+  let score = Math.min(row.model.peer_peers, 40) / 40 * 40;
+  score += row.age_days === null ? 4 : 20;
+  score += Math.min(row.chains.length, 5) / 5 * 20;
+  score += row.tvl_usd >= 50_000_000 ? 20 : row.tvl_usd >= 10_000_000 ? 12 : 5;
+  const rounded = Math.round(score);
+  return { score: rounded, label: rounded >= 75 ? 'High' : rounded >= 50 ? 'Medium' : 'Early' };
+}
+
+/** Cautions for a row, each read off the protocol's own record; at most three. */
+export function risksFor(p: SnapshotProtocol): string[] {
+  const out: string[] = [];
+  if (p.listed_at === null) {
+    out.push('Listing age is not recorded, so the maturity term runs on the 400-day default and this row is easier to overrate.');
+  }
+  if (p.change_7d !== null && p.change_7d <= -20) {
+    out.push(`Sharp outflow: TVL fell ${Math.abs(p.change_7d).toFixed(1)}% in seven days; size in only after checking why capital is leaving.`);
+  }
+  if (p.chains.length <= 1) {
+    out.push('Single-chain protocol: one chain outage or exploit touches the whole position.');
+  }
+  if (p.tvl_usd < 10_000_000) {
+    out.push('Small base: under $10M of TVL, so a launch valuation here rests on very little locked capital.');
+  }
+  if (out.length === 0) {
+    out.push('No structural flags from the snapshot record; the ordinary smart-contract and market risks of any pre-token farm still apply.');
+  }
+  return out.slice(0, 3);
+}
+
+/** The plan in one line, using the same capital tiers planFor uses. */
+export function farmSummary(p: SnapshotProtocol): string {
+  const capital = capitalFor(p);
+  const gas = 6 + Math.min(p.chains.length, 6) * 4;
+  return `About $${capital} of working capital, roughly $${gas} of gas to open across ${p.chains.length} chain${p.chains.length === 1 ? '' : 's'}, then about 25 minutes a week to keep the position live.`;
+}
+
 /** A board row in the compact shape data.js carries to the dashboard. */
 export function radarRow(row: BoardRow, onWatchlist: boolean = false): RadarRow {
   return {
@@ -529,6 +583,13 @@ export function radarRow(row: BoardRow, onWatchlist: boolean = false): RadarRow 
     tier: tierFor(row.rank),
     on_watchlist: onWatchlist,
     signals: signalsFor(row),
+    confidence: 0,
+    confidence_label: '',
+    category_rank: 0,
+    category_size: 0,
+    percentile: 0,
+    risks: risksFor(row),
+    farm_summary: farmSummary(row),
   };
 }
 
@@ -550,6 +611,20 @@ export function buildRadar(snapshot: Snapshot, model: ModelConstants = MODEL): {
     rows: board.map((r) => radarRow(r, watch.has(r.slug))),
     live,
   };
+  // Second pass over the ranked rows: confidence, category standing and percentile
+  // only exist once the whole board is ranked, so they are filled in here.
+  const byCategory = new Map<string, number>();
+  for (const row of radar.rows) {
+    const conf = confidenceFor(board[row.rank - 1]);
+    row.confidence = conf.score;
+    row.confidence_label = conf.label;
+    const key = row.category ?? 'Unclassified';
+    const seen = (byCategory.get(key) ?? 0) + 1;
+    byCategory.set(key, seen);
+    row.category_rank = seen;
+    row.percentile = Math.round((board.length - row.rank + 1) / board.length * 100);
+  }
+  for (const row of radar.rows) row.category_size = byCategory.get(row.category ?? 'Unclassified') ?? 0;
   return { board, radar };
 }
 

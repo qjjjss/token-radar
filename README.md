@@ -10,6 +10,8 @@ Model (radar-2, in `lib/model.ts`): implied value = TVL x peer multiple x growth
 
 Board: all 40 watchlist protocols plus 195 early pre-token protocols below the $50M floor (235 rows, including current V2/V3 deployments of pre-token families). The 60 largest live-token protocols are shown separately with their real market caps, as the peer anchor.
 
+Every row also carries a confidence score (how much evidence backs its peer multiple: live-peer count, recorded age, chain breadth, size), its standing inside its own category, a board percentile, concrete risk flags read off its own record, and a one-line farm budget next to the full seven-step plan. The dashboard opens with a category-leaders panel — the strongest implied value in each of the board's largest categories — and the confidence column is sortable.
+
 Run: `MAKEFUN_OUTPUT_DIR=out node main.ts --input <snapshot.json>` writes board.json, data.js, dashboard/, screenshots/ and dossier.json to the output directory.
 
 Built by an AI agent. MIT license.

@@ -190,6 +190,9 @@
       } else if (key === 'age') {
         av = a.age_days === null ? Infinity : a.age_days;
         bv = b.age_days === null ? Infinity : b.age_days;
+      } else if (key === 'confidence') {
+        av = a.confidence;
+        bv = b.confidence;
       } else {
         av = a.implied_value_usd;
         bv = b.implied_value_usd;
@@ -406,6 +409,7 @@
         el('td', { class: 'num', text: fmtUsd(r.tvl_usd) }),
         el('td', { class: 'num ' + growthClass, text: fmtPct(r.change_7d) }),
         el('td', { class: 'num', text: fmtAge(r.age_days) }),
+        el('td', { class: 'num conf-' + r.confidence_label.toLowerCase(), text: r.confidence + ' · ' + r.confidence_label }),
         el(
           'td',
           null,
@@ -441,6 +445,7 @@
               sortHeader('tvl', 'TVL'),
               sortHeader('growth', '7d'),
               sortHeader('age', 'Age'),
+              sortHeader('confidence', 'Confidence'),
               sortHeader('implied', 'Implied value'),
               el('th', { scope: 'col', text: 'Token' })
             )
@@ -594,7 +599,10 @@
           detailRow('Growth multiplier', String(row.growth_multiplier)),
           detailRow('Breadth multiplier', String(row.breadth_multiplier)),
           detailRow('Maturity multiplier', String(row.maturity_multiplier)),
-          detailRow('Implied value', fmtUsd(row.implied_value_usd))
+          detailRow('Implied value', fmtUsd(row.implied_value_usd)),
+          detailRow('Confidence in the multiple', row.confidence + ' / 100 · ' + row.confidence_label),
+          detailRow('Standing in its category', '#' + row.category_rank + ' of ' + row.category_size),
+          detailRow('Board percentile', 'Top ' + (100 - row.percentile + 1) + '%')
         ),
         el('p', {
           class: 'sub',
@@ -626,11 +634,28 @@
         )
       );
     }
+    if (row.risks && row.risks.length) {
+      dialog.appendChild(
+        el(
+          'section',
+          { class: 'detail-section' },
+          el('h3', { text: 'Risks and cautions' }),
+          el(
+            'ul',
+            { class: 'steps risks' },
+            row.risks.map(function (t) {
+              return el('li', null, el('span', { text: t }));
+            })
+          )
+        )
+      );
+    }
     dialog.appendChild(
       el(
         'section',
         { class: 'detail-section' },
         el('h3', { text: 'Farm plan' }),
+        el('p', { class: 'sub', text: row.farm_summary }),
         el(
           'ol',
           { class: 'steps' },
@@ -650,11 +675,51 @@
     }
   }
 
+  // Category leaders: the strongest implied value in each of the eight largest
+  // categories on the board, one click from its detail view.
+  function leadersPanel() {
+    var best = {};
+    var sizes = {};
+    DATA.rows.forEach(function (r) {
+      var key = r.category || 'Other';
+      sizes[key] = (sizes[key] || 0) + 1;
+      if (!best[key] || r.implied_value_usd > best[key].implied_value_usd) best[key] = r;
+    });
+    var leaders = Object.keys(best)
+      .map(function (k) { return best[k]; })
+      .sort(function (a, b) { return sizes[b.category || 'Other'] - sizes[a.category || 'Other']; })
+      .slice(0, 8);
+    return el(
+      'section',
+      { class: 'panel leaders' },
+      el('h2', { text: 'Category leaders' }),
+      el('p', { class: 'sub', text: 'The top implied value in each of the board\u2019s largest categories. Select one for its model, risks and farm plan.' }),
+      el(
+        'div',
+        { class: 'leader-grid' },
+        leaders.map(function (r) {
+          return el(
+            'button',
+            {
+              class: 'leader',
+              type: 'button',
+              onclick: function () { openDetail(r.slug); },
+            },
+            el('span', { class: 'leader-cat', text: (r.category || 'Other') + ' · ' + sizes[r.category || 'Other'] + ' ranked' }),
+            el('b', { text: r.name }),
+            el('span', { class: 'leader-val', text: fmtUsd(r.implied_value_usd) + ' implied · ' + fmtUsd(r.tvl_usd) + ' TVL' })
+          );
+        })
+      )
+    );
+  }
+
   function render() {
     root.textContent = '';
     var shell = el('div', { class: 'shell' });
     shell.appendChild(header());
     shell.appendChild(lede());
+    if (state.tab === 'pre-token') shell.appendChild(leadersPanel());
     shell.appendChild(controls());
     shell.appendChild(state.tab === 'pre-token' ? boardTable() : liveTable());
     if (state.tab === 'pre-token') shell.appendChild(modelPanel());
