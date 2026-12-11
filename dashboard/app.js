@@ -634,22 +634,6 @@
         )
       );
     }
-    if (row.risks && row.risks.length) {
-      dialog.appendChild(
-        el(
-          'section',
-          { class: 'detail-section' },
-          el('h3', { text: 'Risks and cautions' }),
-          el(
-            'ul',
-            { class: 'steps risks' },
-            row.risks.map(function (t) {
-              return el('li', null, el('span', { text: t }));
-            })
-          )
-        )
-      );
-    }
     dialog.appendChild(
       el(
         'section',
@@ -668,6 +652,22 @@
         )
       )
     );
+    if (row.risks && row.risks.length) {
+      dialog.appendChild(
+        el(
+          'section',
+          { class: 'detail-section' },
+          el('h3', { text: 'Risks and cautions' }),
+          el(
+            'ul',
+            { class: 'steps risks' },
+            row.risks.map(function (t) {
+              return el('li', null, el('span', { text: t }));
+            })
+          )
+        )
+      );
+    }
     if (typeof dialog.showModal === 'function') {
       if (!dialog.open) dialog.showModal();
     } else {
@@ -685,7 +685,11 @@
       sizes[key] = (sizes[key] || 0) + 1;
       if (!best[key] || r.implied_value_usd > best[key].implied_value_usd) best[key] = r;
     });
+    // Staking and bridge categories hold products of other protocols, not launch
+    // candidates, so they never headline the leaders panel.
+    var productCategories = { 'Liquid Staking': 1, Bridge: 1, 'Canonical Bridge': 1, 'Restaked BTC': 1, 'Stablecoin Wrapper': 1 };
     var leaders = Object.keys(best)
+      .filter(function (k) { return !productCategories[k]; })
       .map(function (k) { return best[k]; })
       .sort(function (a, b) { return sizes[b.category || 'Other'] - sizes[a.category || 'Other']; })
       .slice(0, 8);
@@ -719,9 +723,9 @@
     var shell = el('div', { class: 'shell' });
     shell.appendChild(header());
     shell.appendChild(lede());
-    if (state.tab === 'pre-token') shell.appendChild(leadersPanel());
     shell.appendChild(controls());
     shell.appendChild(state.tab === 'pre-token' ? boardTable() : liveTable());
+    if (state.tab === 'pre-token') shell.appendChild(leadersPanel());
     if (state.tab === 'pre-token') shell.appendChild(modelPanel());
     root.appendChild(shell);
     root.setAttribute('aria-busy', 'false');
