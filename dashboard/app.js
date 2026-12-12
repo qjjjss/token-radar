@@ -409,7 +409,6 @@
         el('td', { class: 'num', text: fmtUsd(r.tvl_usd) }),
         el('td', { class: 'num ' + growthClass, text: fmtPct(r.change_7d) }),
         el('td', { class: 'num', text: fmtAge(r.age_days) }),
-        el('td', { class: 'num conf-' + r.confidence_label.toLowerCase(), text: r.confidence + ' · ' + r.confidence_label }),
         el(
           'td',
           null,
@@ -445,7 +444,6 @@
               sortHeader('tvl', 'TVL'),
               sortHeader('growth', '7d'),
               sortHeader('age', 'Age'),
-              sortHeader('confidence', 'Confidence'),
               sortHeader('implied', 'Implied value'),
               el('th', { scope: 'col', text: 'Token' })
             )
@@ -600,9 +598,10 @@
           detailRow('Breadth multiplier', String(row.breadth_multiplier)),
           detailRow('Maturity multiplier', String(row.maturity_multiplier)),
           detailRow('Implied value', fmtUsd(row.implied_value_usd)),
-          detailRow('Confidence in the multiple', row.confidence + ' / 100 · ' + row.confidence_label),
-          detailRow('Standing in its category', '#' + row.category_rank + ' of ' + row.category_size),
-          detailRow('Board percentile', 'Top ' + (100 - row.percentile + 1) + '%')
+          detailRow(
+            'Confidence · standing',
+            row.confidence + ' / 100 ' + row.confidence_label + ' · #' + row.category_rank + ' of ' + row.category_size + ' in category · top ' + (100 - row.percentile + 1) + '% of board'
+          )
         ),
         el('p', {
           class: 'sub',

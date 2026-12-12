@@ -69,7 +69,7 @@ export const MODEL: ModelConstants = {
   unknown_age_days: 400,
 };
 
-export const MODEL_VERSION = 'radar-4';
+export const MODEL_VERSION = 'radar-5';
 
 /** Early rows: pre-token protocols below the watchlist floor, taken by TVL. */
 export const EARLY_ROWS = 220;
